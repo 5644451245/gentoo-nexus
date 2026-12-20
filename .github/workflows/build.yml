@@ -36,10 +36,6 @@ jobs:
       - name: Allocate ZRAM Swap
         run: |
           sudo modprobe zram 2>/dev/null || { echo "ZRAM not available, skipping"; free -h; exit 0; }
-          sudo zramctl --find --size 12G --algorithm lz4
-          sudo mkswap /dev/zram0
-          sudo swapon /dev/zram0 --priority 100
-          free -h
 
       - name: Free Disk Space for Docker
         run: |
@@ -298,9 +294,7 @@ jobs:
           mkdir -p /var/db/repos/gentoo /etc/portage/repos.conf
           emerge-webrsync -q
 
-          eselect profile set default/linux/amd64/23.0/desktop/gnome 2>/dev/null || \
-            eselect profile list 2>/dev/null | grep -m1 desktop | awk '{print $1}' | tr -d '[]' | xargs -r eselect profile set || \
-            eselect profile set 1
+          eselect profile set default/linux/amd64/23.0/hardened 2>/dev/null
 
           getuto 2>/dev/null || emerge -q --oneshot app-crypt/gentoo-keys 2>/dev/null || true
 
