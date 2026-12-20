@@ -33,21 +33,16 @@ jobs:
       force_rebuild: ${{ steps.queue.outputs.FORCE_REBUILD }}
     steps:
 
-      # ---- topic: environment-setup ----
       - uses: actions/checkout@v7.0.1
 
       - name: Allocate ZRAM Swap
         run: |
           sudo modprobe zram 2>/dev/null || { echo "ZRAM not available"; free -h; exit 0; }
-          sudo zramctl --find --size 12G --algorithm lz4
-          sudo mkswap /dev/zram0
-          sudo swapon /dev/zram0 --priority 100
 
       - name: Free Disk Space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
 
-      # ---- topic: ccache ----
       - name: Persistent CCache Setup
         uses: actions/cache@v6.1.0
         with:
@@ -56,7 +51,6 @@ jobs:
           restore-keys: |
             gentoo-ccache-official-${{ runner.os }}-
 
-      # ---- topic: workspace-binaries ----
       - name: Prepare Workspace
         run: |
           mkdir -p binpkgs distfiles ccache
@@ -147,7 +141,6 @@ jobs:
       - name: Fix Workspace Permissions
         run: sudo chown -R "$(id -u):$(id -g)" "${{ github.workspace }}"
 
-      # ---- topic: queue-and-build-script ----
       - name: Parse Queue & Normalize Targets
         id: queue
         run: |
@@ -183,14 +176,12 @@ jobs:
           CPV="${TARGET#=}"
           echo "CPV=[${CPV}]"
 
-          # Always build if live ebuild or unversioned atom
           if [[ "$CPV" == *"-9999" ]] || [[ "$TARGET" != =* ]]; then
             echo ">>> Live ebuild or unversioned — skip_compile=false"
             echo "skip_compile=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          # Force rebuild (true = all, or specific atoms)
           if [[ "$FORCE" == "true" ]]; then
             echo ">>> FORCE=true — skip_compile=false"
             echo "skip_compile=false" >> "$GITHUB_OUTPUT"
@@ -205,7 +196,6 @@ jobs:
             fi
           done
 
-          # Skip if exact CPV already in Packages AND .gpkg.tar file exists
           IN_PACKAGES=false
           if grep -qF "CPV: ${CPV}" binpkgs/Packages 2>/dev/null; then
             IN_PACKAGES=true
@@ -214,7 +204,6 @@ jobs:
             echo ">>> CPV ${CPV} NOT found in binpkgs/Packages"
           fi
 
-          # Check if the actual .gpkg.tar exists in the workspace
           PN=$(echo "$CPV" | sed -E 's/-[0-9].*//')
           GPKG_EXISTS=false
           GPKG_PATH=$(find binpkgs -name "${PN}-[0-9]*.gpkg.tar" -print -quit 2>/dev/null || true)
@@ -246,7 +235,6 @@ jobs:
             exit 0
           fi
 
-          # Download the current Packages as a size reference for validation
           gh release download rolling -p 'Packages' --repo "$REPO" --clobber -O /tmp/rl-Packages 2>/dev/null || touch /tmp/rl-Packages
 
           echo "  Scanning existing assets..."
@@ -294,8 +282,8 @@ jobs:
           emerge-webrsync -q
 
           eselect profile list 2>/dev/null || \
-          eselect profile set default/linux/amd64/23.0/hardened/selinux 2>/dev/null || \
-          eselect profile set default/linux/amd64/23.0/hardened/selinux
+          eselect profile set default/linux/amd64/23.0/hardened 2>/dev/null || \
+          eselect profile set default/linux/amd64/23.0/hardened
 
           getuto 2>/dev/null || emerge -q --oneshot app-crypt/gentoo-keys 2>/dev/null || true
 
